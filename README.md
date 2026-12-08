@@ -9,8 +9,8 @@ This repository contains
 To cite our work, use the following BibTeX reference
 
 ```BibTeX
-@article{PawelHeld2025,
-  year = {2025},
+@article{PawelHeld2026,
+  year = {2026},
   author = {Samuel Pawel and Leonhard Held},
   title = {Stabilizing {Thompson} sampling with null hypothesis {Bayesian} response-adaptive randomization},
   doi = {10.1093/biomtc/ujag191},
