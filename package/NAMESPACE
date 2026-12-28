@@ -3,3 +3,7 @@
 S3method(print,brar)
 export(brar_binomial)
 export(brar_normal)
+export(oc_brar_binomial)
+export(oc_brar_normal)
+export(sim_brar_binomial)
+export(sim_brar_normal)

@@ -6,17 +6,14 @@
 #'     allocated with Bayesian response-adaptive randomization. Before each
 #'     participant, the randomization probabilities are computed with
 #'     \code{\link{brar_binomial}} from the data observed so far. Optionally,
-#'     the trial can start with a burn-in phase with equal randomization.
+#'     the trial can start with a burn-in phase with equal randomization. Binary
+#'     outcomes are coded as \code{1} for success and \code{0} for failure.
 #'
+#' @inheritParams brar_binomial
 #' @param n Total number of participants
 #' @param p Vector of true success probabilities. The first element
 #'     corresponds to the control group, and the remaining elements correspond
 #'     to the treatment groups
-#' @param pH0 Prior probability of the null hypothesis. Defaults to
-#'     \code{0.5}. Set to \code{0} to obtain Thompson sampling and to \code{1}
-#'     to obtain equal randomization
-#' @param a0,b0,a,b Beta prior parameters passed to
-#'     \code{\link{brar_binomial}}. Default to uniform priors
 #' @param burnin Number of participants at the start of the trial that are
 #'     allocated with equal randomization. Defaults to \code{0}
 #'
@@ -25,7 +22,7 @@
 #'       \item{\code{id}}{Participant index.}
 #'       \item{\code{group}}{Allocated group (\code{0} is control, \code{k} is
 #'         treatment \code{k}).}
-#'       \item{\code{y}}{Simulated outcome (\code{1} is success).}
+#'       \item{\code{y}}{Simulated outcome.}
 #'       \item{\code{prand0}, \code{prand1}, ...}{Randomization probabilities
 #'         used to allocate the participant.}
 #'       \item{\code{note}}{\code{NA}, or a note if equal randomization was
@@ -40,8 +37,8 @@
 #'
 #' @examples
 #' ## 1 control and 2 treatment groups
-#' set.seed(42)
-#' dat <- sim_brar_binomial(n = 60, p = c(0.25, 0.45, 0.3), pH0 = 0.5, burnin = 10)
+#' set.seed(4243)
+#' dat <- sim_brar_binomial(n = 60, p = c(0.25, 0.45, 0.3), pH0 = 0.5, burnin = 5)
 #' head(dat)
 #' table(dat$group)
 #' plot(dat$id, dat$prand1, type = "s", ylim = c(0, 1),
