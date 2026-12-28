@@ -13,15 +13,17 @@ sim_brar_binomial(
   b0 = 1,
   a = rep(1, length(p)),
   b = rep(1, length(p)),
-  burnin = 0
+  burnin = 0,
+  power = 1,
+  cap = c(0, 1)
 )
 }
 \arguments{
 \item{n}{Total number of participants}
 
-\item{p}{Vector of true success probabilities. The first element
-corresponds to the control group, and the remaining elements correspond
-to the treatment groups}
+\item{p}{Vector of true success probabilities. The first element corresponds
+to the control group, and the remaining elements correspond to the
+treatment groups}
 
 \item{pH0}{Prior probability of the null hypothesis (i.e., a common
 probability in the control and all treatment groups). Defaults to
@@ -50,6 +52,21 @@ Defaults to a vector of ones}
 
 \item{burnin}{Number of participants at the start of the trial that are
 allocated with equal randomization. Defaults to \code{0}}
+
+\item{power}{Exponent of the power transformation of the randomization
+probabilities. The probabilities are raised to this power and then
+normalized to sum to one. Values below one move them toward equal
+randomization. Either a non-negative number or \code{"i/(2n)"} (exponent
+increasing with participant \code{i} out of \code{n}). Defaults to
+\code{1} (no transformation)}
+
+\item{cap}{Lower and upper limit of the randomization probabilities.
+Probabilities outside the limits are set to the limit, and the remaining
+probabilities are rescaled so that all sum to one, keeping their ratios.
+Specifically, the capped probabilities are \code{pmin(pmax(a*p, cap[1]),
+cap[2])} with the factor \code{a} chosen such that they sum to one.
+Capping is applied after the power transformation. Defaults to \code{c(0,
+1)} (no capping)}
 }
 \value{
 A data frame with one row per participant and the columns

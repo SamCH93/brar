@@ -40,7 +40,7 @@ sim_brar_normal <- function(n, mu, sd = 1, pH0 = 0.5,
                             pm = rep(0, length(mu) - 1),
                             psigma = 0.5*diag(length(mu) - 1) +
                                 matrix(0.5, length(mu) - 1, length(mu) - 1),
-                            burnin = 0) {
+                            burnin = 0, power = 1, cap = c(0, 1)) {
 
     ## input checks
     stopifnot(
@@ -77,7 +77,17 @@ sim_brar_normal <- function(n, mu, sd = 1, pH0 = 0.5,
         length(burnin) == 1,
         is.numeric(burnin),
         is.finite(burnin),
-        burnin >= 0
+        burnin >= 0,
+
+        length(power) == 1,
+        identical(power, "i/(2n)") ||
+            (is.numeric(power) && is.finite(power) && power >= 0),
+
+        length(cap) == 2,
+        is.numeric(cap),
+        all(is.finite(cap)),
+        0 <= cap[1], cap[1] <= 1/length(mu),
+        1/length(mu) <= cap[2], cap[2] <= 1
     )
 
     ngroups <- length(mu)
@@ -104,7 +114,8 @@ sim_brar_normal <- function(n, mu, sd = 1, pH0 = 0.5,
             if (is.null(res) || any(!is.finite(res$prand))) {
                 note[i] <- "equal randomization as effects could not be estimated"
             } else {
-                prandi <- unname(res$prand)
+                prandi <- modify_prand(prand = unname(res$prand), power = power,
+                                       cap = cap, i = i, n = n)
             }
         }
         prand[i,] <- prandi
@@ -119,6 +130,7 @@ sim_brar_normal <- function(n, mu, sd = 1, pH0 = 0.5,
                       note = note)
     attr(dat, "settings") <- list(outcome = "normal", n = n, mu = mu, sd = sd,
                                   pH0 = pH0, pm = pm, psigma = psigma,
-                                  burnin = burnin)
+                                  burnin = burnin, power = power,
+                                  cap = cap)
     return(dat)
 }

@@ -2,7 +2,8 @@
 
 - added `sim_brar_binomial` and `sim_brar_normal` to simulate trials with null
   hypothesis Bayesian response-adaptive randomization for binomial and normal
-  outcomes
+  outcomes, optionally with power transformation and capping of the
+  randomization probabilities
 - added `oc_brar_binomial` and `oc_brar_normal` to evaluate operating
   characteristics of such trial designs
 
