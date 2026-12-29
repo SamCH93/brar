@@ -1,0 +1,305 @@
+---
+title: "Null hypothesis Bayesian response-adaptive randomization with brar"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Null hypothesis Bayesian response-adaptive randomization with brar}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>",
+                      fig.width = 7, fig.height = 4)
+```
+
+Response-adaptive randomization (RAR) changes the randomization probabilities of
+a trial as data accumulate, so that more participants are allocated to
+treatments that are effective. The brar package implements Bayesian RAR
+based on Bayesian hypothesis testing (Pawel and Held, 2026,
+<https://doi.org/10.1093/biomtc/ujag191>). It considers the following hypotheses:
+
+- $H_0$: all treatments are as effective as control,
+- $H_-$: all treatments are less effective than control,
+- $H_{+i}$: treatment $i$ is more effective than control and all other
+  treatments.
+
+## Randomization probabilities
+
+Consider a trial with a control group and $K$ treatment groups, and let $y$
+denote the observed data. The probability to allocate the next participant to
+treatment $i = 1, \dots, K$ is
+$$\pi_i = \Pr(H_{+i} \mid y) + \frac{\Pr(H_0 \mid y)}{K + 1},$$
+and the probability to allocate the participant to control is
+$$\pi_C = \Pr(H_- \mid y) + \frac{\Pr(H_0 \mid y)}{K + 1}.$$
+The posterior probability of each hypothesis $H_j \in \{H_-, H_0, H_{+1}, \dots, H_{+K}\}$ is obtained with Bayes'
+theorem
+$$\Pr(H_j \mid y) = \frac{p(y \mid H_j) \Pr(H_j)}{\sum\limits_{H_l \in \{H_-, H_0, H_{+1}, \dots, H_{+K}\}} p(y \mid H_l) \Pr(H_l)},$$
+where $p(y \mid H_j)$ is the marginal likelihood of the data under $H_j$.
+The priors of the success probabilities (binary outcomes) or effects (normal
+outcomes) have to be proper, that is, integrate to one. With an improper
+prior, such as a flat prior for an effect, the marginal likelihoods and hence the
+Bayes factors are not defined. For beta priors this means that both parameters
+have to be positive, and for normal priors that the variances have to be finite.
+
+The prior
+probability of the null hypothesis $\Pr(H_0)$ is chosen with the argument `pH0`.
+The remaining probability $1 - \Pr(H_0)$ is divided among $H_-$ and
+$H_{+1}, \dots, H_{+K}$ according to the prior distribution of the success
+probabilities (binary outcomes) or effects (normal outcomes) under the
+alternative.
+
+The prior probability $\Pr(H_0)$ therefore controls how much the randomization
+probabilities are shrunk toward equal randomization:
+
+- `pH0 = 0` gives Thompson sampling, since $\pi_i = \Pr(H_{+i} \mid y)$ and $\pi_C = \Pr(H_{-} \mid y)$,
+- `pH0 = 1` gives equal randomization, since $\pi_i = \pi_C = 1/(K + 1)$,
+- values in between give a compromise (the default is `pH0 = 0.5`).
+
+```{r}
+library(brar)
+```
+
+## Binary outcomes
+
+Suppose that 8 of 20 participants in the control group and 14 of 22 participants
+in the treatment group had a successful outcome. The function `brar_binomial`
+takes the numbers of successes `y` and the numbers of participants `n`, with the
+control group first.
+
+```{r}
+res <- brar_binomial(y = c(8, 14), n = c(20, 22), pH0 = 0.5)
+res
+```
+
+The output also shows how the data change the plausibility of the hypotheses.
+The prior probabilities describe this plausibility before seeing the data,
+and the posterior probabilities after seeing them. The Bayes factor
+$$\mathrm{BF}_{ij} = \frac{p(y \mid H_i)}{p(y \mid H_j)}$$
+is the factor by which the data change the odds of $H_i$ against $H_j$. Values
+above one are evidence for $H_i$, values below one are evidence for $H_j$. For
+example, the Bayes factor of $H_{+1}$ against $H_0$ is
+`r round(res$BF_ij["H+1", "H0"], 1)`, so the data are about twice as likely if
+the treatment is the most effective than if all are equally effective. This is only
+weak evidence for $H_{+1}$, and the posterior probabilities of $H_{+1}$ and
+$H_0$ are accordingly similar.
+
+The randomization probabilities can be extracted from the element `prand`.
+
+```{r}
+res$prand
+```
+
+The next participant is then allocated with these probabilities, for example,
+with
+
+```{r}
+set.seed(1)
+sample(x = names(res$prand), size = 1, prob = res$prand)
+```
+
+Success probabilities have beta priors, which are uniform by default. They can
+be changed with the arguments `a0` and `b0` (common probability under $H_0$) and
+`a` and `b` (probabilities of the groups under the alternative).
+
+More treatment groups are added as further elements of `y` and `n`.
+
+```{r}
+brar_binomial(y = c(8, 14, 11), n = c(20, 22, 21), pH0 = 0.5)$prand
+```
+
+The influence of `pH0` can be seen by computing the randomization probability of
+the treatment group for several values.
+
+```{r}
+pH0 <- c(0, 0.25, 0.5, 0.75, 1)
+prand <- sapply(pH0, function(x) {
+    brar_binomial(y = c(8, 14), n = c(20, 22), pH0 = x)$prand[2]
+})
+data.frame(pH0, prand)
+```
+
+## Normal outcomes
+
+The function `brar_normal` works with effect estimates relative to control and
+their covariance matrix. For continuous outcomes, these are mean differences,
+which can be estimated with a linear model. The following data are simulated for
+illustration.
+
+```{r}
+set.seed(45)
+group <- factor(rep(c("Control", "Treatment 1", "Treatment 2"), each = 50))
+y <- rnorm(n = 150, mean = rep(c(0, 0.5, 0.2), each = 50))
+fit <- lm(y ~ group)
+estimate <- coef(fit)[-1]
+sigma <- vcov(fit)[-1, -1]
+```
+
+The mean differences have a normal prior under the alternative, with mean `pm`
+and covariance matrix `psigma`. A correlation of 0.5 between the effects gives
+the control and each treatment the same prior probability of being the best
+group.
+
+```{r}
+psigma <- matrix(c(1, 0.5,
+                   0.5, 1), nrow = 2)
+brar_normal(estimate = estimate, sigma = sigma, pm = c(0, 0), psigma = psigma,
+            pH0 = 0.5)
+```
+
+With one treatment group, `sigma` is the squared standard error of the estimate
+and `psigma` is the prior variance. For example, we can use only the estimate of
+treatment 1 and its standard error from the model above.
+
+```{r}
+est <- summary(fit)$coefficients[2, "Estimate"]
+se <- summary(fit)$coefficients[2, "Std. Error"]
+brar_normal(estimate = est, sigma = se^2, pm = 0, psigma = 1,
+            pH0 = 0.5)$prand
+```
+
+### Odds ratios and hazard ratios
+
+The function `brar_normal` can be used with any effect estimates that are
+approximately normally distributed. Log odds ratios can be obtained from a
+logistic regression with `glm`, and log hazard ratios from a Cox regression with
+`coxph` from the survival package. The estimates can be adjusted for
+covariates by adding them to the model. Only the treatment coefficients and
+their covariance matrix are then passed to `brar_normal`.
+
+We illustrate this with the `colon` data from the survival package. They
+are from a randomized trial in patients with colon cancer, with observation only
+(control), levamisole (treatment 1), and levamisole plus fluorouracil
+(treatment 2). We consider the outcome death and adjust for age, sex, and the
+number of lymph nodes with cancer. The data of a completed trial are used here
+only to show the computations.
+
+```{r}
+library(survival)
+death <- subset(colon, etype == 2) # one row per patient with time to death
+fit <- coxph(Surv(time, status) ~ rx + age + sex + nodes, data = death)
+treat <- c("rxLev", "rxLev+5FU")
+estimate <- coef(fit)[treat]
+sigma <- vcov(fit)[treat, treat]
+exp(estimate) # hazard ratios versus observation
+```
+
+`brar_normal` considers positive effects as beneficial. Since death is
+harmful, a treatment is better if its log hazard ratio is negative, so the sign
+of the estimates has to be changed (the covariance matrix stays the same). The
+prior mean `pm` (zero by default) and covariance matrix `psigma` now refer to
+log hazard ratios.
+
+```{r}
+brar_normal(estimate = -estimate, sigma = sigma, psigma = psigma,
+            pH0 = 0.5)$prand
+```
+
+A logistic regression for death within five years gives log odds ratios, which
+are used in the same way. Patients who were censored before five years are
+excluded, as their outcome is unknown.
+
+```{r}
+fiveyears <- 5*365.25
+death5 <- subset(death, status == 1 | time >= fiveyears)
+death5$died <- death5$status == 1 & death5$time <= fiveyears
+fit <- glm(died ~ rx + age + sex + nodes, family = binomial, data = death5)
+exp(coef(fit)[treat]) # odds ratios versus observation
+brar_normal(estimate = -coef(fit)[treat], sigma = vcov(fit)[treat, treat],
+            psigma = psigma, pH0 = 0.5)$prand
+```
+
+The normal approximation can be poor with few participants or events, for
+example at the start of a trial. A burn-in phase with equal randomization helps
+to mitigate this.
+
+## Simulating a trial
+
+Before using a design, it is useful to look at how it behaves in simulations. The functions
+`sim_brar_binomial` and `sim_brar_normal` simulate one trial in which
+participants are allocated with `brar_binomial` or `brar_normal`. They need the total sample size
+and the assumed true success probabilities `p` or true means `mu` (control
+first). The argument `burnin` sets the number of participants who are allocated
+with equal randomization at the start.
+
+In practice, the randomization probabilities are usually not updated after every
+participant. With the argument `block`, they are computed at the start of each
+block and then stay the same for all participants of the block.
+
+```{r}
+set.seed(2)
+trial <- sim_brar_binomial(n = 200, p = c(0.3, 0.5), pH0 = 0.5, burnin = 20,
+                           block = 20)
+head(trial)
+table(trial$group)
+plot(trial$id, trial$prand1, type = "s", ylim = c(0, 1),
+     xlab = "Participant", ylab = "Randomization probability of treatment")
+```
+
+For normal outcomes, the standard deviation of the outcome is set with `sd`.
+
+```{r}
+set.seed(3)
+trial <- sim_brar_normal(n = 100, mu = c(0, 0.5, 0.2), sd = 1, pH0 = 0.5,
+                         burnin = 15, block = 10)
+table(trial$group)
+```
+
+Randomization probabilities can also be modified, as is often done with Thompson
+sampling (Thall and Wathen, 2007, <https://doi.org/10.1016/j.ejca.2007.01.006>). The argument `power` sets the exponent $c$ of a power transformation,
+which replaces the probabilities $\pi_C, \pi_1, \dots, \pi_K$ by
+$$\pi_j^\ast = \frac{\pi_j^c}{\sum\limits_{l \in \{C, 1, \dots, K\}} \pi_l^c},
+\quad j \in \{C, 1, \dots, K\},$$
+where $c \geq 0$ is the exponent. Values $c < 1$ move the probabilities toward equal randomization. With
+`power = "i/(2n)"`, the exponent $c = i/(2n)$ increases with the participant
+number $i$ (the first participant of a block). The argument `cap` then sets lower and upper limits.
+
+```{r}
+set.seed(10)
+trial <- sim_brar_binomial(n = 100, p = c(0.3, 0.5), pH0 = 0, power = 0.5,
+                           cap = c(0.2, 0.8))
+plot(trial$id, trial$prand1, type = "s", ylim = c(0, 1),
+     xlab = "Participant", ylab = "Randomization probability of treatment")
+```
+
+## Operating characteristics
+
+The functions `oc_brar_binomial` and `oc_brar_normal` simulate many trials and
+summarize the results. Their first argument is the number of simulated trials
+`nsim`. All further design arguments are passed on to the simulation functions.
+We use only 100 trials here to keep the computation short. In practice, one
+should choose a higher number (e.g., `nsim = 10000`) to reduce the Monte
+Carlo error.
+
+```{r}
+set.seed(50)
+oc <- oc_brar_binomial(nsim = 100, n = 50, p = c(0.3, 0.5), pH0 = 0.5,
+                       burnin = 10, block = 10, method = "wilson")
+oc
+```
+
+The table contains the following quantities, each with its Monte Carlo standard
+error (`mcse`):
+
+- mean outcome: mean outcome of the participants in the trial (the success
+  rate for binary outcomes),
+- mean sample size: average number of participants per group,
+- bias: bias of the estimated effect of a treatment versus control,
+- coverage: proportion of confidence intervals that include the true effect,
+- rejection rate: proportion of trials where the lower confidence limit is
+  above zero. This is the type I error rate if the true effect is zero, and the
+  power if it is positive,
+- equal rand. fallback rate: proportion of participants who were allocated
+  with equal randomization because the probabilities could not be computed.
+
+The final analysis uses standard confidence intervals (Wald or Wilson for binary
+outcomes, t intervals for normal outcomes), which do not account for the
+adaptive randomization. It is therefore important to check coverage and type I
+error rate.
+
+Normal outcomes work in the same way. The following code is not run here.
+
+```{r, eval = FALSE}
+set.seed(70)
+oc_brar_normal(nsim = 10000, n = 100, mu = c(0, 0.5), sd = 1, pH0 = 0.5,
+               burnin = 10, block = 10)
+```

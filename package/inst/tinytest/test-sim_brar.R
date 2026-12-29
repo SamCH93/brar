@@ -91,3 +91,32 @@ expect_equal(brar:::modify_prand(prand = c(0.8, 0.2), power = "i/(2n)",
 dat <- sim_brar_normal(n = 30, mu = c(0, 2), pH0 = 0, cap = c(0.2, 0.8))
 expect_true(all(dat$prand1 >= 0.2 - 1e-12 & dat$prand1 <= 0.8 + 1e-12))
 expect_equal(attr(dat, "settings")$cap, c(0.2, 0.8))
+
+## block size must be a positive whole number
+expect_error(sim_brar_binomial(n = 10, p = c(0.2, 0.4), block = 0))
+expect_error(sim_brar_normal(n = 10, mu = c(0, 1), block = 2.5))
+
+## probabilities stay the same within blocks after the burn-in, and are computed
+## from the data before the block
+set.seed(46)
+dat <- sim_brar_binomial(n = 35, p = c(0.2, 0.6), burnin = 5, block = 10)
+block <- rep(1:3, each = 10)
+expect_equal(dat$prand1[1:5], rep(0.5, 5))
+expect_true(all(tapply(dat$prand1[6:35], block, function(x) diff(range(x))) == 0))
+for (start in c(6, 16, 26)) {
+    prev <- dat[seq_len(start - 1),]
+    res <- brar_binomial(y = sapply(0:1, function(k) sum(prev$y[prev$group == k])),
+                         n = sapply(0:1, function(k) sum(prev$group == k)))
+    expect_equal(dat$prand1[start], unname(res$prand[2]))
+}
+
+set.seed(47)
+dat <- sim_brar_normal(n = 40, mu = c(0, 0.5, 0.2), burnin = 10, block = 15)
+expect_true(all(tapply(dat$prand1[11:40], rep(1:2, each = 15),
+                       function(x) diff(range(x))) == 0))
+expect_equal(attr(dat, "settings")$block, 15)
+
+## a failed computation at the start of a block applies to the whole block
+dat <- sim_brar_normal(n = 12, mu = c(0, 0.5), block = 6)
+expect_equal(dat$prand1[1:6], rep(0.5, 6))
+expect_true(all(!is.na(dat$note[1:6])))

@@ -4,10 +4,11 @@
 #' @description This function simulates one trial with binary outcomes, a
 #'     control group, and one or more treatment groups. Participants are
 #'     allocated with Bayesian response-adaptive randomization. Before each
-#'     participant, the randomization probabilities are computed with
-#'     \code{\link{brar_binomial}} from the data observed so far. Optionally,
-#'     the trial can start with a burn-in phase with equal randomization. Binary
-#'     outcomes are coded as \code{1} for success and \code{0} for failure.
+#'     participant (or block of participants), the randomization probabilities
+#'     are computed with \code{\link{brar_binomial}} from the data observed so
+#'     far. Optionally, the trial can start with a burn-in phase with equal
+#'     randomization. Binary outcomes are coded as \code{1} for success and
+#'     \code{0} for failure.
 #'
 #' @inheritParams brar_binomial
 #' @param n Total number of participants
@@ -16,12 +17,19 @@
 #'     treatment groups
 #' @param burnin Number of participants at the start of the trial that are
 #'     allocated with equal randomization. Defaults to \code{0}
+#' @param block Block size. The randomization probabilities are computed at the
+#'     start of each block after the burn-in and then stay the same for the next
+#'     \code{block} participants, who are still randomized independently of each
+#'     other. Defaults to \code{1} (update before every participant)
 #' @param power Exponent of the power transformation of the randomization
 #'     probabilities. The probabilities are raised to this power and then
-#'     normalized to sum to one. Values below one move them toward equal
+#'     normalized to sum to one, that is, \eqn{p_j}{p_j} is replaced by
+#'     \eqn{p_j^c / \sum_l p_l^c}{p_j^c / sum_l p_l^c} with exponent
+#'     \eqn{c}{c}. Values below one move them toward equal
 #'     randomization. Either a non-negative number or \code{"i/(2n)"} (exponent
-#'     increasing with participant \code{i} out of \code{n}). Defaults to
-#'     \code{1} (no transformation)
+#'     increasing with participant \code{i} out of \code{n}, where \code{i} is
+#'     the first participant of the block). Defaults to \code{1} (no
+#'     transformation)
 #' @param cap Lower and upper limit of the randomization probabilities.
 #'     Probabilities outside the limits are set to the limit, and the remaining
 #'     probabilities are rescaled so that all sum to one, keeping their ratios.
@@ -60,7 +68,8 @@
 #' @export
 sim_brar_binomial <- function(n, p, pH0 = 0.5, a0 = 1, b0 = 1,
                               a = rep(1, length(p)), b = rep(1, length(p)),
-                              burnin = 0, power = 1, cap = c(0, 1)) {
+                              burnin = 0, block = 1, power = 1,
+                              cap = c(0, 1)) {
 
     ## input checks
     stopifnot(
@@ -90,6 +99,12 @@ sim_brar_binomial <- function(n, p, pH0 = 0.5, a0 = 1, b0 = 1,
         is.finite(burnin),
         burnin >= 0,
 
+        length(block) == 1,
+        is.numeric(block),
+        is.finite(block),
+        block >= 1,
+        block == round(block),
+
         length(power) == 1,
         identical(power, "i/(2n)") ||
             (is.numeric(power) && is.finite(power) && power >= 0),
@@ -107,23 +122,32 @@ sim_brar_binomial <- function(n, p, pH0 = 0.5, a0 = 1, b0 = 1,
     prand <- matrix(NA_real_, nrow = n, ncol = ngroups)
     colnames(prand) <- paste0("prand", seq(0, ngroups - 1))
     note <- rep(NA_character_, n)
+    ## randomization probabilities of the current block and their note
+    prandi <- rep(1/ngroups, ngroups)
+    notei <- NA_character_
     ncur <- rep(0, ngroups) # current number of participants per group
     ycur <- rep(0, ngroups) # current number of successes per group
 
     for (i in seq_len(n)) {
-        prandi <- rep(1/ngroups, ngroups)
-        if (i > burnin && pH0 < 1) {
+        ## update the probabilities at the start of each block after burn-in:
+        ## i - burnin - 1 participants came between burn-in and participant i,
+        ## so the remainder is zero for the first participant of each block
+        ## (otherwise prandi is kept from the previous participant)
+        if (i > burnin && pH0 < 1 && (i - burnin - 1) %% block == 0) {
+            prandi <- rep(1/ngroups, ngroups)
+            notei <- NA_character_
             res <- tryCatch(brar_binomial(y = ycur, n = ncur, a0 = a0, b0 = b0,
                                           a = a, b = b, pH0 = pH0),
                             error = function(e) NULL)
             if (is.null(res) || any(!is.finite(res$prand))) {
-                note[i] <- "equal randomization due to computational problems"
+                notei <- "equal randomization due to computational problems"
             } else {
                 prandi <- modify_prand(prand = unname(res$prand), power = power,
                                        cap = cap, i = i, n = n)
             }
         }
         prand[i,] <- prandi
+        note[i] <- notei
 
         ## allocate participant and simulate outcome
         g <- sample.int(n = ngroups, size = 1, prob = prandi)
@@ -136,9 +160,9 @@ sim_brar_binomial <- function(n, p, pH0 = 0.5, a0 = 1, b0 = 1,
 
     dat <- data.frame(id = seq_len(n), group = group, y = y, prand,
                       note = note)
-    attr(dat, "settings") <- list(outcome = "binomial", n = n, p = p,
-                                  pH0 = pH0, a0 = a0, b0 = b0, a = a, b = b,
-                                  burnin = burnin, power = power,
+    attr(dat, "settings") <- list(outcome = "binomial", n = n, p = p, pH0 = pH0,
+                                  a0 = a0, b0 = b0, a = a, b = b,
+                                  burnin = burnin, block = block, power = power,
                                   cap = cap)
     return(dat)
 }
