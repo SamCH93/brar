@@ -1,6 +1,6 @@
 Package: brar
 Version: 0.2
-Date: 2026-12-28
+Date: 2026-12-29
 Authors@R:
     c(person(given = "Samuel",
            family = "Pawel",

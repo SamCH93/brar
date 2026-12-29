@@ -7,7 +7,16 @@ Pmaxi <- function(a, b, i, ...) {
             sum(stats::pbeta(t, a[-i], b[-i], log.p = TRUE)))
     }
     intFun <- Vectorize(FUN = intFun.)
-    res <- try(stats::integrate(f = intFun, lower = 0, upper = 1, ... = ...)$value)
+    ## split the integral at extreme quantiles of X_i, as integrate() can
+    ## otherwise miss the peak of concentrated distributions (large samples)
+    breaks <- unique(c(0,
+                       stats::qbeta(1e-12, a[i], b[i]),
+                       stats::qbeta(1e-12, a[i], b[i], lower.tail = FALSE),
+                       1))
+    res <- try(sum(vapply(X = seq_len(length(breaks) - 1), FUN = function(j) {
+        stats::integrate(f = intFun, lower = breaks[j], upper = breaks[j+1],
+                         ... = ...)$value
+    }, FUN.VALUE = numeric(1))))
     if (inherits(res, "try-error")) {
         res <- NaN
     }
