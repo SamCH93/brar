@@ -4,6 +4,7 @@
   hypothesis Bayesian response-adaptive randomization for binomial and normal
   outcomes, optionally with power transformation and capping of the
   randomization probabilities
+- added a vignette on how to use the package
 - added `oc_brar_binomial` and `oc_brar_normal` to evaluate operating
   characteristics of such trial designs
 - fixed a bug in `brar_binomial` where numerical integration could silently
