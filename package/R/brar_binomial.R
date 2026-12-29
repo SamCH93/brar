@@ -7,7 +7,16 @@ Pmaxi <- function(a, b, i, ...) {
             sum(stats::pbeta(t, a[-i], b[-i], log.p = TRUE)))
     }
     intFun <- Vectorize(FUN = intFun.)
-    res <- try(stats::integrate(f = intFun, lower = 0, upper = 1, ... = ...)$value)
+    ## split the integral at extreme quantiles of X_i, as integrate() can
+    ## otherwise miss the peak of concentrated distributions (large samples)
+    breaks <- unique(c(0,
+                       stats::qbeta(1e-12, a[i], b[i]),
+                       stats::qbeta(1e-12, a[i], b[i], lower.tail = FALSE),
+                       1))
+    res <- try(sum(vapply(X = seq_len(length(breaks) - 1), FUN = function(j) {
+        stats::integrate(f = intFun, lower = breaks[j], upper = breaks[j+1],
+                         ... = ...)$value
+    }, FUN.VALUE = numeric(1))))
     if (inherits(res, "try-error")) {
         res <- NaN
     }
@@ -35,12 +44,12 @@ Pmaxi <- function(a, b, i, ...) {
 #'     probabilities under the alternative hypothesis. Can be interpreted as
 #'     prior numbers of successes. The first element corresponds to the control
 #'     group, and the remaining elements correspond to the treatment groups.
-#'     Defaults to \code{rep(1, length(y))}
+#'     Defaults to a vector of ones
 #' @param b Vector of second shape parameters of the beta priors for the success
 #'     probabilities under the alternative hypothesis. Can be interpreted as
 #'     prior numbers of failures. The first element corresponds to the control
 #'     group, and the remaining elements correspond to the treatment groups.
-#'     Defaults to \code{rep(1, length(y))}
+#'     Defaults to a vector of ones
 #' @param pH0 Prior probability of the null hypothesis (i.e., a common
 #'     probability in the control and all treatment groups). Defaults to
 #'     \code{0.5}. Set to \code{0} to obtain Thompson sampling and to \code{1}

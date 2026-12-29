@@ -6,26 +6,36 @@
 #'     allocated with Bayesian response-adaptive randomization. Before each
 #'     participant, the randomization probabilities are computed with
 #'     \code{\link{brar_binomial}} from the data observed so far. Optionally,
-#'     the trial can start with a burn-in phase with equal randomization.
+#'     the trial can start with a burn-in phase with equal randomization. Binary
+#'     outcomes are coded as \code{1} for success and \code{0} for failure.
 #'
+#' @inheritParams brar_binomial
 #' @param n Total number of participants
-#' @param p Vector of true success probabilities. The first element
-#'     corresponds to the control group, and the remaining elements correspond
-#'     to the treatment groups
-#' @param pH0 Prior probability of the null hypothesis. Defaults to
-#'     \code{0.5}. Set to \code{0} to obtain Thompson sampling and to \code{1}
-#'     to obtain equal randomization
-#' @param a0,b0,a,b Beta prior parameters passed to
-#'     \code{\link{brar_binomial}}. Default to uniform priors
+#' @param p Vector of true success probabilities. The first element corresponds
+#'     to the control group, and the remaining elements correspond to the
+#'     treatment groups
 #' @param burnin Number of participants at the start of the trial that are
 #'     allocated with equal randomization. Defaults to \code{0}
+#' @param power Exponent of the power transformation of the randomization
+#'     probabilities. The probabilities are raised to this power and then
+#'     normalized to sum to one. Values below one move them toward equal
+#'     randomization. Either a non-negative number or \code{"i/(2n)"} (exponent
+#'     increasing with participant \code{i} out of \code{n}). Defaults to
+#'     \code{1} (no transformation)
+#' @param cap Lower and upper limit of the randomization probabilities.
+#'     Probabilities outside the limits are set to the limit, and the remaining
+#'     probabilities are rescaled so that all sum to one, keeping their ratios.
+#'     Specifically, the capped probabilities are \code{pmin(pmax(a*p, cap[1]),
+#'     cap[2])} with the factor \code{a} chosen such that they sum to one.
+#'     Capping is applied after the power transformation. Defaults to \code{c(0,
+#'     1)} (no capping)
 #'
 #' @return A data frame with one row per participant and the columns
 #'     \describe{
 #'       \item{\code{id}}{Participant index.}
 #'       \item{\code{group}}{Allocated group (\code{0} is control, \code{k} is
 #'         treatment \code{k}).}
-#'       \item{\code{y}}{Simulated outcome (\code{1} is success).}
+#'       \item{\code{y}}{Simulated outcome.}
 #'       \item{\code{prand0}, \code{prand1}, ...}{Randomization probabilities
 #'         used to allocate the participant.}
 #'       \item{\code{note}}{\code{NA}, or a note if equal randomization was
@@ -40,8 +50,8 @@
 #'
 #' @examples
 #' ## 1 control and 2 treatment groups
-#' set.seed(42)
-#' dat <- sim_brar_binomial(n = 60, p = c(0.25, 0.45, 0.3), pH0 = 0.5, burnin = 10)
+#' set.seed(4243)
+#' dat <- sim_brar_binomial(n = 60, p = c(0.25, 0.45, 0.3), pH0 = 0.5, burnin = 5)
 #' head(dat)
 #' table(dat$group)
 #' plot(dat$id, dat$prand1, type = "s", ylim = c(0, 1),
@@ -50,7 +60,7 @@
 #' @export
 sim_brar_binomial <- function(n, p, pH0 = 0.5, a0 = 1, b0 = 1,
                               a = rep(1, length(p)), b = rep(1, length(p)),
-                              burnin = 0) {
+                              burnin = 0, power = 1, cap = c(0, 1)) {
 
     ## input checks
     stopifnot(
@@ -78,7 +88,17 @@ sim_brar_binomial <- function(n, p, pH0 = 0.5, a0 = 1, b0 = 1,
         length(burnin) == 1,
         is.numeric(burnin),
         is.finite(burnin),
-        burnin >= 0
+        burnin >= 0,
+
+        length(power) == 1,
+        identical(power, "i/(2n)") ||
+            (is.numeric(power) && is.finite(power) && power >= 0),
+
+        length(cap) == 2,
+        is.numeric(cap),
+        all(is.finite(cap)),
+        0 <= cap[1], cap[1] <= 1/length(p),
+        1/length(p) <= cap[2], cap[2] <= 1
     )
 
     ngroups <- length(p)
@@ -99,7 +119,8 @@ sim_brar_binomial <- function(n, p, pH0 = 0.5, a0 = 1, b0 = 1,
             if (is.null(res) || any(!is.finite(res$prand))) {
                 note[i] <- "equal randomization due to computational problems"
             } else {
-                prandi <- unname(res$prand)
+                prandi <- modify_prand(prand = unname(res$prand), power = power,
+                                       cap = cap, i = i, n = n)
             }
         }
         prand[i,] <- prandi
@@ -117,6 +138,7 @@ sim_brar_binomial <- function(n, p, pH0 = 0.5, a0 = 1, b0 = 1,
                       note = note)
     attr(dat, "settings") <- list(outcome = "binomial", n = n, p = p,
                                   pH0 = pH0, a0 = a0, b0 = b0, a = a, b = b,
-                                  burnin = burnin)
+                                  burnin = burnin, power = power,
+                                  cap = cap)
     return(dat)
 }

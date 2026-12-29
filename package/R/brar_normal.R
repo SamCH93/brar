@@ -12,7 +12,7 @@
 #'     only one effect estimate, this is the squared standard error of the
 #'     estimate
 #' @param pm Mean vector of the normal prior assigned to the effects under the
-#'     alternative hypothesis. Defaults to \code{rep(0, length(estimate))}
+#'     alternative hypothesis. Defaults to a vector of zeros
 #' @param psigma Covariance matrix of the normal prior assigned to the effects
 #'     under the alternative hypothesis. If there is only one effect estimate,
 #'     this is the prior variance

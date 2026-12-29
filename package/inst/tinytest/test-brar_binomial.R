@@ -56,3 +56,15 @@ for (i in 1:(K + 2)) {
     }
   }
 }
+
+## large samples with concentrated posteriors (numerical integration used to
+## miss the peak and silently return wrong results)
+for (n in c(1e4, 1e5, 1e6)) {
+  res7 <- brar_binomial(y = c(0.3, 0.3)*n, n = c(n, n), pH0 = 0)
+  expect_equal(unname(res7$prand), c(0.5, 0.5), tolerance = 1e-6)
+  expect_equal(brar:::Pmaxi(a = 1 + c(0.01, 0.01)*n, b = 1 + c(0.99, 0.99)*n,
+                            i = 2), 0.5, tolerance = 1e-6)
+}
+res8 <- brar_binomial(y = c(9000, 9200), n = c(30000, 30000))
+expect_equal(unname(res8$posterior), c(0.001649, 0.956400, 0.041920),
+             tolerance = 1e-3)

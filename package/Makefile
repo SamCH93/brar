@@ -5,7 +5,7 @@
 ## ----------------------------------------------------------------------------
 
 PACKAGE = brar
-VERSION = 0.1.1
+VERSION = 0.2
 TAR = $(PACKAGE)_$(VERSION).tar.gz
 
 all: build
@@ -47,8 +47,12 @@ cran: $(TAR)
 test:
 	R -e 'tinytest::build_install_test(pkgdir = ".")'
 
+## perform tests including the slow comparison with the paper simulation
+test-simulation:
+	BRAR_SIMULATION_TESTS=true R -e 'tinytest::build_install_test(pkgdir = ".")'
+
 ## build vignettes
 vignettes:
 	R -e 'devtools::build_vignettes(pkg = ".")'
 
-.PHONY: all document manual build install check cran description test vignettes
+.PHONY: all document manual build install check cran description test test-simulation vignettes

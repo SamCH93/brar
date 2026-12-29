@@ -1,3 +1,33 @@
+## internal function to cap randomization probabilities: find the factor a such
+## that the values of a*prand, truncated to [lo, hi], sum to one. The sum is
+## piecewise linear in a, so the solution is obtained by linear interpolation
+cap_prand <- function(prand, lo, hi) {
+    total <- function(a) sum(pmin(pmax(a*prand, lo), hi))
+    ## factors at which a group reaches the lower or upper limit
+    a <- c(0, lo/prand, hi/prand)
+    a <- sort(a[is.finite(a)])
+    s <- vapply(X = a, FUN = total, FUN.VALUE = numeric(1))
+    j <- which(s >= 1 - 1e-12)[1] # first point where the sum reaches one
+    a1 <- if (j > 1) {
+        a[j-1] + (1 - s[j-1])/(s[j] - s[j-1])*(a[j] - a[j-1])
+    } else a[1]
+    return(pmin(pmax(a1*prand, lo), hi))
+}
+
+## internal function to modify randomization probabilities with a power
+## transformation followed by capping
+## power: number, or "i/(2n)" for participant i out of n
+modify_prand <- function(prand, power, cap, i, n) {
+    if (identical(power, "i/(2n)")) power <- i/(2*n)
+    if (power != 1) {
+        prand <- prand^power/sum(prand^power)
+    }
+    if (cap[1] > 0 || cap[2] < 1) {
+        prand <- cap_prand(prand, lo = cap[1], hi = cap[2])
+    }
+    return(prand)
+}
+
 #' Print method for class \code{"brar"}
 #' @method print brar
 #'

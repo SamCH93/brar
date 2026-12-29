@@ -36,13 +36,13 @@ of failures. Defaults to \code{1}}
 probabilities under the alternative hypothesis. Can be interpreted as
 prior numbers of successes. The first element corresponds to the control
 group, and the remaining elements correspond to the treatment groups.
-Defaults to \code{rep(1, length(y))}}
+Defaults to a vector of ones}
 
 \item{b}{Vector of second shape parameters of the beta priors for the success
 probabilities under the alternative hypothesis. Can be interpreted as
 prior numbers of failures. The first element corresponds to the control
 group, and the remaining elements correspond to the treatment groups.
-Defaults to \code{rep(1, length(y))}}
+Defaults to a vector of ones}
 
 \item{pH0}{Prior probability of the null hypothesis (i.e., a common
 probability in the control and all treatment groups). Defaults to
