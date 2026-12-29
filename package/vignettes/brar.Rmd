@@ -214,16 +214,21 @@ to mitigate this.
 
 ## Simulating a trial
 
-Before using a design, it is useful to look at how it behaves. The functions
+Before using a design, it is useful to look at how it behaves in simulations. The functions
 `sim_brar_binomial` and `sim_brar_normal` simulate one trial in which
-participants are allocated one after the other. They need the total sample size
+participants are allocated with `brar_binomial` or `brar_normal`. They need the total sample size
 and the assumed true success probabilities `p` or true means `mu` (control
 first). The argument `burnin` sets the number of participants who are allocated
 with equal randomization at the start.
 
+In practice, the randomization probabilities are usually not updated after every
+participant. With the argument `block`, they are computed at the start of each
+block and then stay the same for all participants of the block.
+
 ```{r}
 set.seed(2)
-trial <- sim_brar_binomial(n = 200, p = c(0.3, 0.5), pH0 = 0.5, burnin = 20)
+trial <- sim_brar_binomial(n = 200, p = c(0.3, 0.5), pH0 = 0.5, burnin = 20,
+                           block = 20)
 head(trial)
 table(trial$group)
 plot(trial$id, trial$prand1, type = "s", ylim = c(0, 1),
@@ -235,20 +240,25 @@ For normal outcomes, the standard deviation of the outcome is set with `sd`.
 ```{r}
 set.seed(3)
 trial <- sim_brar_normal(n = 100, mu = c(0, 0.5, 0.2), sd = 1, pH0 = 0.5,
-                         burnin = 15)
+                         burnin = 15, block = 10)
 table(trial$group)
 ```
 
 Randomization probabilities can also be modified, as is often done with Thompson
-sampling. The argument `power` applies a power transformation (values below one
-move the probabilities toward equal randomization), and `cap` sets lower and
-upper limits.
+sampling (Thall and Wathen, 2007, <https://doi.org/10.1016/j.ejca.2007.01.006>). The argument `power` sets the exponent $c$ of a power transformation,
+which replaces the probabilities $\pi_C, \pi_1, \dots, \pi_K$ by
+$$\pi_j^\ast = \frac{\pi_j^c}{\sum\limits_{l \in \{C, 1, \dots, K\}} \pi_l^c},
+\quad j \in \{C, 1, \dots, K\},$$
+where $c \geq 0$ is the exponent. Values $c < 1$ move the probabilities toward equal randomization. With
+`power = "i/(2n)"`, the exponent $c = i/(2n)$ increases with the participant
+number $i$ (the first participant of a block). The argument `cap` then sets lower and upper limits.
 
 ```{r}
-set.seed(4)
+set.seed(10)
 trial <- sim_brar_binomial(n = 100, p = c(0.3, 0.5), pH0 = 0, power = 0.5,
-                           cap = c(0.1, 0.9))
-range(trial$prand1)
+                           cap = c(0.2, 0.8))
+plot(trial$id, trial$prand1, type = "s", ylim = c(0, 1),
+     xlab = "Participant", ylab = "Randomization probability of treatment")
 ```
 
 ## Operating characteristics
@@ -256,13 +266,14 @@ range(trial$prand1)
 The functions `oc_brar_binomial` and `oc_brar_normal` simulate many trials and
 summarize the results. Their first argument is the number of simulated trials
 `nsim`. All further design arguments are passed on to the simulation functions.
-The following
-code is not run here, as it takes a while.
+We use only 100 trials here to keep the computation short. In practice, one
+should choose a higher number (e.g., `nsim = 10000`) to reduce the Monte
+Carlo error.
 
-```{r, eval = FALSE}
-set.seed(5)
-oc <- oc_brar_binomial(nsim = 10000, n = 100, p = c(0.3, 0.5), pH0 = 0.5,
-                       burnin = 10)
+```{r}
+set.seed(50)
+oc <- oc_brar_binomial(nsim = 100, n = 50, p = c(0.3, 0.5), pH0 = 0.5,
+                       burnin = 10, block = 10, method = "wilson")
 oc
 ```
 
@@ -285,10 +296,10 @@ outcomes, t intervals for normal outcomes), which do not account for the
 adaptive randomization. It is therefore important to check coverage and type I
 error rate.
 
-Normal outcomes work in the same way.
+Normal outcomes work in the same way. The following code is not run here.
 
 ```{r, eval = FALSE}
-set.seed(7)
+set.seed(70)
 oc_brar_normal(nsim = 10000, n = 100, mu = c(0, 0.5), sd = 1, pH0 = 0.5,
-               burnin = 10)
+               burnin = 10, block = 10)
 ```

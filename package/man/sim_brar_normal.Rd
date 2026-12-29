@@ -13,6 +13,7 @@ sim_brar_normal(
   pm = rep(0, length(mu) - 1),
   psigma = 0.5 * diag(length(mu) - 1) + matrix(0.5, length(mu) - 1, length(mu) - 1),
   burnin = 0,
+  block = 1,
   power = 1,
   cap = c(0, 1)
 )
@@ -40,12 +41,20 @@ this is the prior variance}
 \item{burnin}{Number of participants at the start of the trial that are
 allocated with equal randomization. Defaults to \code{0}}
 
+\item{block}{Block size. The randomization probabilities are computed at the
+start of each block after the burn-in and then stay the same for the next
+\code{block} participants, who are still randomized independently of each
+other. Defaults to \code{1} (update before every participant)}
+
 \item{power}{Exponent of the power transformation of the randomization
 probabilities. The probabilities are raised to this power and then
-normalized to sum to one. Values below one move them toward equal
+normalized to sum to one, that is, \eqn{p_j}{p_j} is replaced by
+\eqn{p_j^c / \sum_l p_l^c}{p_j^c / sum_l p_l^c} with exponent
+\eqn{c}{c}. Values below one move them toward equal
 randomization. Either a non-negative number or \code{"i/(2n)"} (exponent
-increasing with participant \code{i} out of \code{n}). Defaults to
-\code{1} (no transformation)}
+increasing with participant \code{i} out of \code{n}, where \code{i} is
+the first participant of the block). Defaults to \code{1} (no
+transformation)}
 
 \item{cap}{Lower and upper limit of the randomization probabilities.
 Probabilities outside the limits are set to the limit, and the remaining
@@ -74,14 +83,14 @@ A data frame with one row per participant and the columns
 This function simulates one trial with normally distributed
     outcomes, a control group, and one or more treatment groups. Participants
     are allocated with Bayesian response-adaptive randomization. Before each
-    participant, the mean differences between treatments and control are
-    estimated with a linear model from the data observed so far, and the
-    randomization probabilities are computed with \code{\link{brar_normal}}.
-    Optionally, the trial can start with a burn-in phase with equal
-    randomization. Equal randomization is also used until every group has an
-    observation and the residual variance can be estimated. By default, the
-    normal prior for the mean differences has means of zero, variances of
-    one, and correlations of 0.5.
+    participant (or block of participants), the mean differences between
+    treatments and control are estimated with a linear model from the data
+    observed so far, and the randomization probabilities are computed with
+    \code{\link{brar_normal}}. Optionally, the trial can start with a burn-in
+    phase with equal randomization. Equal randomization is also used until
+    every group has an observation and the residual variance can be
+    estimated. By default, the normal prior for the mean differences has
+    means of zero, variances of one, and correlations of 0.5.
 }
 \examples{
 ## 1 control and 2 treatment groups

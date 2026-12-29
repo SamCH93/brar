@@ -4,14 +4,14 @@
 #' @description This function simulates one trial with normally distributed
 #'     outcomes, a control group, and one or more treatment groups. Participants
 #'     are allocated with Bayesian response-adaptive randomization. Before each
-#'     participant, the mean differences between treatments and control are
-#'     estimated with a linear model from the data observed so far, and the
-#'     randomization probabilities are computed with \code{\link{brar_normal}}.
-#'     Optionally, the trial can start with a burn-in phase with equal
-#'     randomization. Equal randomization is also used until every group has an
-#'     observation and the residual variance can be estimated. By default, the
-#'     normal prior for the mean differences has means of zero, variances of
-#'     one, and correlations of 0.5.
+#'     participant (or block of participants), the mean differences between
+#'     treatments and control are estimated with a linear model from the data
+#'     observed so far, and the randomization probabilities are computed with
+#'     \code{\link{brar_normal}}. Optionally, the trial can start with a burn-in
+#'     phase with equal randomization. Equal randomization is also used until
+#'     every group has an observation and the residual variance can be
+#'     estimated. By default, the normal prior for the mean differences has
+#'     means of zero, variances of one, and correlations of 0.5.
 #'
 #' @inheritParams brar_normal
 #' @inheritParams sim_brar_binomial
@@ -40,7 +40,8 @@ sim_brar_normal <- function(n, mu, sd = 1, pH0 = 0.5,
                             pm = rep(0, length(mu) - 1),
                             psigma = 0.5*diag(length(mu) - 1) +
                                 matrix(0.5, length(mu) - 1, length(mu) - 1),
-                            burnin = 0, power = 1, cap = c(0, 1)) {
+                            burnin = 0, block = 1, power = 1,
+                            cap = c(0, 1)) {
 
     ## input checks
     stopifnot(
@@ -79,6 +80,12 @@ sim_brar_normal <- function(n, mu, sd = 1, pH0 = 0.5,
         is.finite(burnin),
         burnin >= 0,
 
+        length(block) == 1,
+        is.numeric(block),
+        is.finite(block),
+        block >= 1,
+        block == round(block),
+
         length(power) == 1,
         identical(power, "i/(2n)") ||
             (is.numeric(power) && is.finite(power) && power >= 0),
@@ -96,10 +103,18 @@ sim_brar_normal <- function(n, mu, sd = 1, pH0 = 0.5,
     prand <- matrix(NA_real_, nrow = n, ncol = ngroups)
     colnames(prand) <- paste0("prand", seq(0, ngroups - 1))
     note <- rep(NA_character_, n)
+    ## randomization probabilities of the current block and their note
+    prandi <- rep(1/ngroups, ngroups)
+    notei <- NA_character_
 
     for (i in seq_len(n)) {
-        prandi <- rep(1/ngroups, ngroups)
-        if (i > burnin && pH0 < 1) {
+        ## update the probabilities at the start of each block after burn-in:
+        ## i - burnin - 1 participants came between burn-in and participant i,
+        ## so the remainder is zero for the first participant of each block
+        ## (otherwise prandi is kept from the previous participant)
+        if (i > burnin && pH0 < 1 && (i - burnin - 1) %% block == 0) {
+            prandi <- rep(1/ngroups, ngroups)
+            notei <- NA_character_
             prev <- seq_len(i - 1)
             res <- NULL
             ## all groups observed and at least one residual degree of freedom
@@ -112,13 +127,14 @@ sim_brar_normal <- function(n, mu, sd = 1, pH0 = 0.5,
                 }, error = function(e) NULL)
             }
             if (is.null(res) || any(!is.finite(res$prand))) {
-                note[i] <- "equal randomization as effects could not be estimated"
+                notei <- "equal randomization as effects could not be estimated"
             } else {
                 prandi <- modify_prand(prand = unname(res$prand), power = power,
                                        cap = cap, i = i, n = n)
             }
         }
         prand[i,] <- prandi
+        note[i] <- notei
 
         ## allocate participant and simulate outcome
         g <- sample.int(n = ngroups, size = 1, prob = prandi)
@@ -130,7 +146,7 @@ sim_brar_normal <- function(n, mu, sd = 1, pH0 = 0.5,
                       note = note)
     attr(dat, "settings") <- list(outcome = "normal", n = n, mu = mu, sd = sd,
                                   pH0 = pH0, pm = pm, psigma = psigma,
-                                  burnin = burnin, power = power,
+                                  burnin = burnin, block = block, power = power,
                                   cap = cap)
     return(dat)
 }

@@ -14,6 +14,7 @@ sim_brar_binomial(
   a = rep(1, length(p)),
   b = rep(1, length(p)),
   burnin = 0,
+  block = 1,
   power = 1,
   cap = c(0, 1)
 )
@@ -53,12 +54,20 @@ Defaults to a vector of ones}
 \item{burnin}{Number of participants at the start of the trial that are
 allocated with equal randomization. Defaults to \code{0}}
 
+\item{block}{Block size. The randomization probabilities are computed at the
+start of each block after the burn-in and then stay the same for the next
+\code{block} participants, who are still randomized independently of each
+other. Defaults to \code{1} (update before every participant)}
+
 \item{power}{Exponent of the power transformation of the randomization
 probabilities. The probabilities are raised to this power and then
-normalized to sum to one. Values below one move them toward equal
+normalized to sum to one, that is, \eqn{p_j}{p_j} is replaced by
+\eqn{p_j^c / \sum_l p_l^c}{p_j^c / sum_l p_l^c} with exponent
+\eqn{c}{c}. Values below one move them toward equal
 randomization. Either a non-negative number or \code{"i/(2n)"} (exponent
-increasing with participant \code{i} out of \code{n}). Defaults to
-\code{1} (no transformation)}
+increasing with participant \code{i} out of \code{n}, where \code{i} is
+the first participant of the block). Defaults to \code{1} (no
+transformation)}
 
 \item{cap}{Lower and upper limit of the randomization probabilities.
 Probabilities outside the limits are set to the limit, and the remaining
@@ -87,10 +96,11 @@ A data frame with one row per participant and the columns
 This function simulates one trial with binary outcomes, a
     control group, and one or more treatment groups. Participants are
     allocated with Bayesian response-adaptive randomization. Before each
-    participant, the randomization probabilities are computed with
-    \code{\link{brar_binomial}} from the data observed so far. Optionally,
-    the trial can start with a burn-in phase with equal randomization. Binary
-    outcomes are coded as \code{1} for success and \code{0} for failure.
+    participant (or block of participants), the randomization probabilities
+    are computed with \code{\link{brar_binomial}} from the data observed so
+    far. Optionally, the trial can start with a burn-in phase with equal
+    randomization. Binary outcomes are coded as \code{1} for success and
+    \code{0} for failure.
 }
 \examples{
 ## 1 control and 2 treatment groups
