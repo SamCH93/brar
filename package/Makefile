@@ -33,7 +33,7 @@ build: $(TAR)
 
 ## install package
 install: $(TAR)
-	R -e 'devtools::install_local(path = "out/$(TAR)")'
+	R CMD INSTALL out/$(TAR)
 
 ## perform normal check
 check: $(TAR)

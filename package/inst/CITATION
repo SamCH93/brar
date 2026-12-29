@@ -1,18 +1,18 @@
 citHeader(paste("To cite the R-package 'brar' in publications,",
                 "please use:",
                 "Pawel, S., Held, L.",
-                "(2025).",
+                "(2026).",
                 "Stabilizing Thompson Sampling with Null Hypothesis Bayesian Response-Adaptive Randomization.",
-                "https://doi.org/10.48550/arXiv.2510.01734"))
+                "Biometrics, 82(4).",
+                "https://doi.org/10.1093/biomtc/ujag191"))
 
-bibentry(bibtype = "Misc",
-         title = "Stabilizing Thompson Sampling with Null Hypothesis Bayesian Response-Adaptive Randomization",
+bibentry(bibtype = "Article",
+         title = "Stabilizing {Thompson} Sampling with Null Hypothesis {Bayesian} Response-Adaptive Randomization",
          author = c(person(given = "Samuel", family = "Pawel", role = c("aut", "cre")),
                     person(given = "Leonhard", family = "Held", role = "aut")),
-         ## journal = "",
-         ## volume = "",
-         ## number = "",
-         ## pages = "",
-         doi = "10.48550/arXiv.2510.01734",
-         year = "2025"
+         journal = "Biometrics",
+         volume = "82",
+         number = "4",
+         doi = "10.1093/biomtc/ujag191",
+         year = "2026"
          )

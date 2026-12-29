@@ -9,7 +9,7 @@ Authors@R:
            comment = c(ORCID = "0000-0003-2779-320X")))
 Maintainer: Samuel Pawel <samuel.pawel@uzh.ch>
 Title: Null Hypothesis Bayesian Response-Adaptive Randomization
-Description: Implements Bayesian response-adaptive randomization methods based on Bayesian hypothesis testing for multi-arm settings (Pawel and Held, 2025, <doi:10.48550/arXiv.2510.01734>).
+Description: Implements Bayesian response-adaptive randomization methods based on Bayesian hypothesis testing for multi-arm settings (Pawel and Held, 2026, <doi:10.1093/biomtc/ujag191>).
 License: GPL-3
 Encoding: UTF-8
 Imports: mvtnorm, utils
